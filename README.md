@@ -98,6 +98,7 @@ lsmod | grep evdi
 | DVI-I-2 미인식 | EVDI 모듈 미로드 | `sudo modprobe evdi` |
 | 확장 안되고 복제만 됨 | xrandr 사용 | `kscreen-doctor` 사용 |
 | 커널 업데이트 후 동작 안함 | EVDI 재빌드 필요 | 위 커널 업데이트 섹션 참고 |
+| 해상도가 1920x1080 까지만 잡힘 | SMI가 모니터 EDID 확장블록의 고해상도를 인식 못해 EVDI area 캡(2073600=1920x1080)에 걸림 | install.sh가 EVDI `evdi_mode_valid()` 의 area 캡을 자동 비활성화하여 2560x1440·3240x2160 등을 USB 대역폭 한계 내에서 허용함 |
 
 ## 라이선스
 

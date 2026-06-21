@@ -75,6 +75,19 @@ else
   if [[ ! -d "/usr/src/evdi-$EVDI_VERSION" ]]; then
     cp -r "$EVDI_DIR/module" "/usr/src/evdi-$EVDI_VERSION"
   fi
+
+  # ── 패치: EVDI 모드 area 캡 비활성화 ──────────────────────
+  # SMI 매니저는 모니터 EDID 확장블록의 고해상도(2560x1440, 3240x2160 등)를
+  # 인식하지 못해 pixel_area_limit 을 1920x1080(2073600)으로 낮게 잡는다.
+  # 그 결과 EVDI evdi_mode_valid() 가 더 큰 모드를 "area too big" 으로 거부한다.
+  # area 캡 검사를 끄고, 실제 USB 대역폭 한계(pixel_per_second_limit)만으로
+  # 모드를 검증하게 하여 2560x1440@60 등을 사용 가능하게 한다.
+  EVDI_SRC="/usr/src/evdi-$EVDI_VERSION/evdi_connector.c"
+  if [[ -f "$EVDI_SRC" ]] && ! grep -q 'asahi patch' "$EVDI_SRC"; then
+    info "EVDI area 캡 패치 적용 (2560x1440 등 고해상도 허용)..."
+    sed -i 's|if (area_limit > evdi->pixel_area_limit) {|if (0 \&\& area_limit > evdi->pixel_area_limit) { /* asahi patch: area cap 비활성화, pixel_per_second 대역폭만 적용 */|' "$EVDI_SRC"
+  fi
+
   dkms install "evdi/$EVDI_VERSION" || error "EVDI DKMS 빌드 실패"
 fi
 
