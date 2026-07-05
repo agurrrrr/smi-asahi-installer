@@ -29,7 +29,7 @@ SM768 칩셋을 사용하는 USB 디스플레이 어댑터 (`090c:0768`):
 ## 설치
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/smi-asahi-installer
+git clone https://github.com/agurrrrr/smi-asahi-installer
 cd smi-asahi-installer
 sudo bash install.sh
 ```
