@@ -1,32 +1,33 @@
 # SM768 USB Display Driver for Asahi Linux (Fedora)
 
-Silicon Motion SM768 칩셋 기반 USB 디스플레이 어댑터를 **Fedora Asahi Remix** (Apple Silicon)에서 사용하기 위한 설치 스크립트입니다.
+Installation scripts for **USB display adapters** based on the Silicon Motion SM768 chipset on **Fedora Asahi Remix** (Apple Silicon).
 
-## 지원 환경
+Korean version: [README_KR.md](README_KR.md)
 
-| 항목 | 내용 |
+## Supported Environment
+
+| Item | Details |
 |---|---|
 | OS | Fedora Asahi Remix 41+ |
-| 커널 | 6.x aarch64+16k (Apple Silicon) |
-| 아키텍처 | aarch64 (ARM64) |
-| 세션 | Wayland (KDE Plasma) |
+| Kernel | 6.x aarch64+16k (Apple Silicon) |
+| Architecture | aarch64 (ARM64) |
+| Session | Wayland (KDE Plasma) |
 
-## 지원 장치
+## Supported Devices
 
-SM768 칩셋을 사용하는 USB 디스플레이 어댑터 (`090c:0768`):
+USB display adapters using the SM768 chipset (`090c:0768`):
 
 - WAVLINK WL-UG7602HC
-- WAVLINK WL-UG6902H 계열
-- SM768 기반 기타 USB-C/USB-A 듀얼 HDMI 독
+- WAVLINK WL-UG6902H series
+- Other USB-C/USB-A dual HDMI docks based on SM768
 
-## 문제 원인
+## Problem Description
 
-공식 Silicon Motion Linux 드라이버(`SMIUSBDisplayManager`)는 aarch64 바이너리를 포함하지만,  
-내부에 정적 링크된 jemalloc이 Asahi Linux의 **16KB 페이지 크기**를 지원하지 않아 즉시 크래시됩니다.
+The official Silicon Motion Linux driver (`SMIUSBDisplayManager`) includes aarch64 binaries, but the statically linked jemalloc inside does not support Asahi Linux's **16KB page size**, causing an immediate crash.
 
-**해결책**: Fedora의 `jemalloc` 패키지(16KB 지원)를 `LD_PRELOAD`로 선행 로드합니다.
+**Solution**: Preload Fedora's `jemalloc` package (which supports 16KB pages) via `LD_PRELOAD`.
 
-## 설치
+## Installation
 
 ```bash
 git clone https://github.com/agurrrrr/smi-asahi-installer
@@ -34,85 +35,86 @@ cd smi-asahi-installer
 sudo bash install.sh
 ```
 
-스크립트가 자동으로 처리하는 항목:
-1. 의존성 설치 (`gcc`, `dkms`, `kernel-devel`, `libdrm-devel`, `jemalloc`)
-2. Silicon Motion 공식 사이트에서 드라이버 다운로드
-3. EVDI 커널 모듈 DKMS 빌드 및 설치
-4. aarch64 바이너리 설치 (`/opt/siliconmotion/`)
-5. `LD_PRELOAD=libjemalloc.so.2` 포함한 systemd 서비스 등록
-6. udev 규칙 설정
+The script automatically handles:
+1. Dependency installation (`gcc`, `dkms`, `kernel-devel`, `libdrm-devel`, `jemalloc`)
+2. Driver download from the official Silicon Motion website
+3. EVDI kernel module DKMS build and installation
+4. aarch64 binary installation (`/opt/siliconmotion/`)
+5. systemd service registration with `LD_PRELOAD=libjemalloc.so.2`
+6. udev rules setup
 
-## 설치 후 — 확장 모드 설정
+## After Installation — Extended Display Mode
 
-> ⚠️ Wayland 세션에서는 `xrandr` 대신 `kscreen-doctor`를 사용해야 합니다.
+> ⚠️ In Wayland sessions, use `kscreen-doctor` instead of `xrandr`.
 
 ```bash
-# 현재 디스플레이 상태 확인
+# Check current display status
 kscreen-doctor -o
 
-# DVI-I-2를 오른쪽에 확장
+# Extend DVI-I-2 to the right
 kscreen-doctor output.DVI-I-2.position.1920,0
 
-# 확인 (current가 3840x1080이면 성공)
+# Verify (if current shows 3840x1080, it's successful)
 xrandr | grep "Screen 0"
 ```
 
-설정은 `~/.config/kwinoutputconfig.json`에 저장되어 재부팅 후에도 유지됩니다.
+Settings are saved in `~/.config/kwinoutputconfig.json` and persist across reboots.
 
-## 제거
+## Uninstallation
 
 ```bash
 sudo bash uninstall.sh
 ```
 
-## 커널 업데이트 후
+## After Kernel Update
 
-DKMS가 자동으로 재빌드합니다. 실패 시 수동으로:
+DKMS automatically rebuilds the module. If it fails, do it manually:
 
 ```bash
 sudo dkms install evdi/$(dkms status | grep evdi | cut -d/ -f2 | cut -d, -f1) -k $(uname -r)
 sudo systemctl restart smiusbdisplay
 ```
 
-## 문제 해결
+## Troubleshooting
 
 ```bash
-# 서비스 상태 확인
+# Check service status
 systemctl status smiusbdisplay
 
-# 상세 로그
+# View detailed logs
 journalctl -u smiusbdisplay -n 30
 
-# USB 장치 인식 확인
+# Verify USB device detection
 lsusb | grep "090c:0768"
 
-# EVDI 모듈 로드 확인
+# Verify EVDI module is loaded
 lsmod | grep evdi
 ```
 
-### 자주 발생하는 오류
+### Common Errors
 
-| 오류 | 원인 | 해결 |
+| Error | Cause | Solution |
 |---|---|---|
-| `jemalloc: Unsupported system page size` | LD_PRELOAD 미설정 | 서비스 파일 확인 |
-| DVI-I-2 미인식 | EVDI 모듈 미로드 | `sudo modprobe evdi` |
-| 확장 안되고 복제만 됨 | xrandr 사용 | `kscreen-doctor` 사용 |
-| 커널 업데이트 후 동작 안함 | EVDI 재빌드 필요 | 위 커널 업데이트 섹션 참고 |
-| 해상도가 1920x1080 까지만 잡힘 | SMI가 모니터 EDID 확장블록의 고해상도를 인식 못해 EVDI area 캡(2073600=1920x1080)에 걸림 | install.sh가 EVDI `evdi_mode_valid()` 의 area 캡을 자동 비활성화하여 2560x1440·3240x2160 등을 USB 대역폭 한계 내에서 허용함 |
+| `jemalloc: Unsupported system page size` | LD_PRELOAD not set | Check the service file |
+| DVI-I-2 not recognized | EVDI module not loaded | Run `sudo modprobe evdi` |
+| Only mirror mode, no extension | Using xrandr | Use `kscreen-doctor` instead |
+| Not working after kernel update | EVDI rebuild needed | See "After Kernel Update" section above |
+| Resolution capped at 1920x1080 | SMI fails to recognize high-res from monitor EDID extension block, triggering EVDI area cap (2073600=1920x1080) | install.sh automatically disables the EVDI `evdi_mode_valid()` area cap, allowing 2560x1440, 3240x2160, etc. within USB bandwidth limits |
 
-## 라이선스
+## License
 
-- 이 저장소의 스크립트: MIT License
-- Silicon Motion 드라이버 바이너리: Silicon Motion BSD 3-Clause (별도 다운로드)
-- EVDI 커널 모듈: GPL v2
+- Scripts in this repository: MIT License
+- Silicon Motion driver binaries: Silicon Motion BSD 3-Clause (downloaded separately)
+- EVDI kernel module: GPL v2
 - libevdi / libusb: LGPL v2.1
 
-> 이 스크립트는 Silicon Motion 공식 드라이버를 **직접 포함하지 않습니다**.  
-> 설치 시 [공식 사이트](https://www.siliconmotion.com/downloads/)에서 자동으로 다운로드합니다.
+> This script does **not** bundle the official Silicon Motion driver directly.  
+> It is automatically downloaded from the [official website](https://www.siliconmotion.com/downloads/) during installation.
 
-## 기여
+## Contributing
 
-PR 환영합니다. 특히:
-- 다른 SM768 기반 장치 호환성 테스트 결과
-- Fedora 버전별 테스트 결과
-- Ubuntu on ARM / Debian on ARM 지원 추가
+Pull requests are welcome. Especially:
+
+- Compatibility test results for other SM768-based devices
+- Test results for different Fedora versions
+- Support additions for Ubuntu on ARM / Debian on ARM
